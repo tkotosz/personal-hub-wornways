@@ -38,6 +38,10 @@ services:
       # Its MCP tool files (GET /mcp-tools/admin.graphql), collected by the platform.
       personal-hub.mcp-tools: admin
       personal-hub.metrics: '8080'
+      # The events it publishes and the patterns its queue is bound to (personal-hub
+      # contract/labels.md; BINDINGS in src/events.ts), with its search documents (contract/search.md).
+      personal-hub.events.publishes: 'wornways.video.*,wornways.render.*,wornways.searchDocument.*,wornways.searchReindex.completed'
+      personal-hub.events.consumes: 'activities.activity.imported,search.reindex.requested'
       # The hub's files (contract/files.md): reads the shared activities folder.
       personal-hub.files.read: activities
     depends_on:

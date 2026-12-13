@@ -8,6 +8,7 @@ import { mkdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { transaction, type Db, type Queryable } from './db.ts';
 import { recordEvent, type EventContext } from './events.ts';
+import { recordSearchDeletion, recordSearchDocument } from './search.ts';
 import type { Files } from './files.ts';
 import { uuidv7 } from './ids.ts';
 import type { LibrarySync } from './library.ts';
@@ -233,6 +234,7 @@ async function finishRender(deps: RenderDeps, job: JobRow, out: string, report: 
       [job.id, videoId],
     );
     await recordEvent(tx, 'wornways.video.rendered', videoId, { id: videoId, jobId: job.id });
+    await recordSearchDocument(tx, videoId);
   });
 }
 
@@ -280,6 +282,7 @@ export async function deleteVideo(
       [id],
     );
     await recordEvent(tx, 'wornways.video.deleted', id, { id }, context);
+    await recordSearchDeletion(tx, id, context);
     return rows[0]!;
   });
   return { video: updated, userErrors: [] };
@@ -306,6 +309,7 @@ export async function restoreVideo(
       [id],
     );
     await recordEvent(tx, 'wornways.video.restored', id, { id }, context);
+    await recordSearchDocument(tx, id, context);
     return rows[0]!;
   });
   return { video: updated, userErrors: [] };

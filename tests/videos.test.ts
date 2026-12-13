@@ -11,6 +11,7 @@ import {
   runNextRender,
   type RenderDeps,
 } from '../src/videos.ts';
+import { resendSearchDocuments } from '../src/search.ts';
 import { RenderError, type render } from '../src/wornways.ts';
 import { madeUpGpx } from './fixtures/gpx.ts';
 import { eventsOf, useWorld } from './support.ts';
@@ -71,7 +72,17 @@ describe('render jobs and videos', () => {
     expect((await eventsOf(world.db)).map((e) => e.type)).toEqual([
       'wornways.render.requested',
       'wornways.video.rendered',
+      'wornways.searchDocument.updated',
     ]);
+    const document = (await eventsOf(world.db)).at(-1)!;
+    expect(document.data).toEqual({
+      type: 'video',
+      id: video.id,
+      title: 'Highlight 2026-10-01',
+      text: 'Wornways video, highlight',
+      link: `/videos/${video.id}`,
+      date: video.created_at.toISOString(),
+    });
   });
 
   it('refuses settings the CLI refuses, and activities not in the library', async () => {
@@ -142,13 +153,40 @@ describe('render jobs and videos', () => {
     expect((await eventsOf(world.db)).map((e) => e.type)).toEqual([
       'wornways.render.requested',
       'wornways.video.rendered',
+      'wornways.searchDocument.updated',
       'wornways.video.deleted',
+      'wornways.searchDocument.deleted',
       'wornways.video.restored',
+      'wornways.searchDocument.updated',
       'wornways.video.deleted',
+      'wornways.searchDocument.deleted',
       'wornways.video.purged',
     ]);
     expect((await deleteVideo(world.db, world.files, video.id)).userErrors).toMatchObject([
       { code: 'NOT_FOUND' },
     ]);
+  });
+
+  it("sends every video not deleted again when search asks, then answers; another service's request is not ours", async () => {
+    await requestRender(world.db, world.wornways, world.library, {});
+    await runNextRender(deps());
+    await requestRender(world.db, world.wornways, world.library, {});
+    await runNextRender(deps());
+    const [first] = (await world.db.query('SELECT id FROM videos ORDER BY id')).rows;
+    await deleteVideo(world.db, world.files, first.id);
+    await world.db.query('DELETE FROM outbox');
+    const noWait = async () => {};
+
+    expect(
+      await resendSearchDocuments(world.db, { reindexId: 'r1', services: ['activities'] }, noWait),
+    ).toBeNull();
+    expect(await resendSearchDocuments(world.db, { reindexId: 'r1', services: null }, noWait)).toBe(1);
+
+    const events = await eventsOf(world.db);
+    expect(events.map((e) => e.type)).toEqual([
+      'wornways.searchDocument.updated',
+      'wornways.searchReindex.completed',
+    ]);
+    expect(events[1]!.data).toEqual({ reindexId: 'r1', count: 1 });
   });
 });
