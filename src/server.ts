@@ -72,7 +72,9 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
       );
     if (url === '/mcp-tools/admin.graphql' && request.method === 'GET') {
       const tools = readFileSync(new URL('../mcp-tools/admin.graphql', import.meta.url));
-      return void response.writeHead(200, { 'content-type': 'application/graphql; charset=utf-8' }).end(tools);
+      return void response
+        .writeHead(200, { 'content-type': 'application/graphql; charset=utf-8' })
+        .end(tools);
     }
     if (url.startsWith('/graphql/admin')) return void yoga(request, response);
     response.writeHead(404).end();

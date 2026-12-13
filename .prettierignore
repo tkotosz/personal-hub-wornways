@@ -1,3 +1,4 @@
 node_modules
 tests/out
 package-lock.json
+mcp-tools/
