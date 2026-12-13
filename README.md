@@ -38,6 +38,15 @@ Measured in the container with made-up activities, 1080×1920 at 30 fps (the dev
 
 The drawing uses several cores: the worker gets `WORNWAYS_RENDER_CPUS` (default 4).
 
+## CI and the image
+
+GitHub Actions runs `make check`'s steps on every pull request and push to `main` (`ci.yml`; one
+test renders a real short video, so it needs the network for map tiles), and publishes
+`tkotosz/personal-hub-wornways:<commit>` (and `:latest`) to Docker Hub on every push to `main`
+(`image.yml`; the repository secret `DOCKERHUB_TOKEN`, a Docker Hub token with Read & Write).
+Dependabot's grouped updates merge on their own once CI passes. A deploy script that takes the
+image of the deployed commit (as hello's `bin/deploy`) is still to come.
+
 ## The Wornways CLI in the image
 
 The image builds the CLI from the public repository at the tag in the Dockerfile
