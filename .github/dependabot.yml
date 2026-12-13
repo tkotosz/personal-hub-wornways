@@ -1,0 +1,29 @@
+# Dependabot: pull requests when what wornways uses gets new versions. An app pins exact
+# versions (package-lock.json, image tags), so updates come grouped, weekly, and merge on their
+# own once CI passes (dependabot-auto-merge.yml). The Wornways CLI's release tag (Dockerfile,
+# WORNWAYS_TAG) is bumped by hand.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ['*']
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      docker:
+        patterns: ['*']
