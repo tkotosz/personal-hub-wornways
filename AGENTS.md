@@ -20,7 +20,9 @@ key decisions.
 ## Layout
 
 - `src/server.ts`: HTTP: `/graphql/admin` (the subgraph, `src/graphql.ts`, `schema/admin.graphql`),
-  `/health`, `/metrics` (`src/metrics.ts`).
+  `/health`, `/metrics` (`src/metrics.ts`), and its tools for Claude, `mcp-tools/admin.graphql`
+  at `/mcp-tools/admin.graphql` (label `personal-hub.mcp-tools`; personal-hub's
+  `contract/mcp-tools.md`). Its screens are in the admin app (`personal-hub-admin`).
 - `src/worker.ts`: the worker: events out (outbox) and in, the library sync, the renders one at a
   time, the daily purge.
 - `src/videos.ts`: render jobs and videos (request, run, cancel, delete, restore, purge).
