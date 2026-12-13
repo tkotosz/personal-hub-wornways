@@ -1,0 +1,189 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable"])
+
+"Point in time, UTC, ISO 8601."
+scalar DateTime
+
+"A replay video of the owner's activities, rendered on the server with the Wornways CLI."
+type Video @key(fields: "id") {
+  id: ID!
+  title: String!
+  "The preset it was made with (recap, all-at-once, multiday-trip, highlight), or null."
+  preset: String
+  "The render settings it was made with, as the CLI's flag names and values."
+  settings: [RenderSetting!]!
+  width: Int!
+  height: Int!
+  durationSeconds: Float!
+  "How many activities it shows."
+  activityCount: Int!
+  sizeBytes: Float!
+  "In the hub's files, the service's own folder."
+  filePath: String!
+  "The video file (the gateways fill in its fields from the files service)."
+  file: File!
+  "A public link made with the video (render with share: true), or null. More links: shares."
+  shareUrl: String
+  createdAt: DateTime!
+  "Soft delete: set when deleted; restorable for 30 days, then purged."
+  deletedAt: DateTime
+  "The render that made it."
+  render: RenderJob!
+}
+
+"A file of the files service; the gateways fill in its fields from there."
+type File @key(fields: "id", resolvable: false) {
+  id: ID!
+}
+
+type RenderSetting {
+  name: String!
+  value: String!
+}
+
+enum RenderJobState {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+  CANCELLED
+}
+
+"A render: queued, then running (one at a time), then done with a video, or failed."
+type RenderJob {
+  id: ID!
+  state: RenderJobState!
+  title: String!
+  "While running: LIBRARY (syncing the activities), MAP (map tiles), RENDERING, ENCODING."
+  phase: String
+  "0 to 1, while rendering."
+  progress: Float!
+  "Renders queued before this one, while it is queued."
+  queuePosition: Int
+  "Why it failed."
+  error: String
+  "The CLI flags it runs with."
+  flags: [String!]!
+  share: Boolean!
+  video: Video
+  createdAt: DateTime!
+  startedAt: DateTime
+  finishedAt: DateTime
+}
+
+"The CLI's activity library: the shared activities/ folder of the hub's files, imported."
+type Library {
+  activityCount: Int!
+  lastSyncAt: DateTime
+  lastSyncError: String
+}
+
+"A render setting the CLI takes (its settings table), for a form or for Claude."
+type RenderSettingDefinition {
+  "The CLI flag's name (without --)."
+  name: String!
+  group: String!
+  help: String!
+  "switch, number, choice, text, list, day, position or size."
+  type: String!
+  choices: [String!]!
+  "The default, or what decides it when the video does (e.g. 'the first activity')."
+  defaultValue: String
+}
+
+type VideoConnection {
+  nodes: [Video!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type RenderJobConnection {
+  nodes: [RenderJob!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PageInfo @shareable {
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+type UserError @shareable {
+  path: [String!]
+  code: String!
+  message: String!
+}
+
+input RenderSettingInput {
+  "A CLI flag's name without -- (see renderSettings)."
+  name: String!
+  "Its value; a switch takes true or false."
+  value: String!
+}
+
+"What to render. Leave out what the preset or the CLI's defaults should decide."
+input RenderVideoInput {
+  "Shown in the list; made from the preset and the period when left out."
+  title: String
+  "recap, all-at-once, multiday-trip or highlight (one activity, 15 s, the camera following)."
+  preset: String
+  "First day, month or year: 2026-11-05, 2026-11 or 2026."
+  from: String
+  "Last day, month or year."
+  to: String
+  "Sports, e.g. cycling, running (as the activities have them)."
+  sports: [String!]
+  "Only these of the hub's activities (the activities service's ids)."
+  activityIds: [ID!]
+  "Length of the video, 5 to 60 seconds."
+  durationSeconds: Int
+  "story (1080x1920), square, landscape, or WxH."
+  size: String
+  "zoom, fixed, follow or home."
+  camera: String
+  "Any other setting of the CLI (renderSettings lists them)."
+  settings: [RenderSettingInput!]
+  "Also make a public link (30 days) when the video is done."
+  share: Boolean = false
+}
+
+type RenderJobPayload {
+  render: RenderJob
+  userErrors: [UserError!]!
+}
+
+type VideoPayload {
+  video: Video
+  userErrors: [UserError!]!
+}
+
+type LibraryPayload {
+  library: Library!
+  userErrors: [UserError!]!
+}
+
+type Query {
+  "Newest first; deleted ones are left out."
+  videos(first: Int = 20, after: String): VideoConnection!
+  "Soft-deleted videos, most recently deleted first; restorable for 30 days."
+  deletedVideos(first: Int = 20, after: String): VideoConnection!
+  video(id: ID!): Video
+  "Newest first."
+  renders(first: Int = 20, after: String): RenderJobConnection!
+  render(id: ID!): RenderJob
+  library: Library!
+  "The render settings the CLI takes."
+  renderSettings: [RenderSettingDefinition!]!
+}
+
+type Mutation {
+  "Queues a render; it runs when the ones before it are done. Poll render(id) for progress."
+  renderVideo(input: RenderVideoInput!): RenderJobPayload!
+  "A queued render no longer wanted (a running one finishes)."
+  cancelRender(id: ID!): RenderJobPayload!
+  "Soft delete, the file with it (restorable for 30 days)."
+  deleteVideo(id: ID!): VideoPayload!
+  "Undo a delete (within 30 days)."
+  restoreVideo(id: ID!): VideoPayload!
+  "Imports what is new in the shared activities/ folder now (it also runs every hour)."
+  syncLibrary: LibraryPayload!
+}
