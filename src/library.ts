@@ -3,7 +3,7 @@
 // new file is imported once and a removed one leaves the library. When the cache volume was
 // emptied (the library is gone), the index is emptied too and everything is imported again.
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { Db } from './db.ts';
 import type { Files } from './files.ts';
@@ -164,8 +164,7 @@ export class LibrarySync {
       const folder = await mkdtemp(path.join(this.cacheDir, 'downloads', 'sync-'));
       try {
         for (const [filePath, sha256] of missing) {
-          const local = path.join(folder, path.basename(filePath));
-          await this.files.download(filePath, local);
+          const local = await this.download(filePath, folder);
           const result = await this.wornways.importInto(library, [local]);
           for (const { file, reason } of result.unreadable)
             log.warning('Activity file not read', { path: filePath, file, reason });
@@ -182,6 +181,23 @@ export class LibrarySync {
       }
     }
     return { added, removed, activityCount: library.size };
+  }
+
+  /**
+   * Downloads a file for the CLI. A gzip-compressed file whose name does not say so (an
+   * export's `.fit.gz` kept as `.fit`) gets `.gz` added: the CLI reads files by their names.
+   */
+  private async download(filePath: string, folder: string): Promise<string> {
+    const local = path.join(folder, path.basename(filePath));
+    await this.files.download(filePath, local);
+    if (local.endsWith('.gz')) return local;
+    const handle = await open(local);
+    const head = new Uint8Array(2);
+    await handle.read(head, 0, 2, 0);
+    await handle.close();
+    if (head[0] !== 0x1f || head[1] !== 0x8b) return local;
+    await rename(local, `${local}.gz`);
+    return `${local}.gz`;
   }
 
   /** The library ids of the hub's activities, from the files the activities service named. */

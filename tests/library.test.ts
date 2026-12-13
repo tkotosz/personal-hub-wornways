@@ -1,4 +1,5 @@
 import { rm } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { rememberActivityFile } from '../src/library.ts';
@@ -25,6 +26,11 @@ describe('the library, kept the same as the shared activities folder', () => {
     const state = (await world.db.query('SELECT * FROM library_state')).rows[0];
     expect(state).toMatchObject({ activity_count: 2, last_sync_error: null });
     expect(state.last_sync_at).toBeInstanceOf(Date);
+  });
+
+  it('reads a gzip-compressed file kept under a name without .gz', async () => {
+    await world.files.put('activities/2025/ride.gpx', gzipSync(ride(2)));
+    expect(await world.library.sync()).toEqual({ added: 1, removed: 0, activityCount: 1 });
   });
 
   it('takes a removed file out, and a replaced one in again', async () => {
