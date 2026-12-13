@@ -6,7 +6,7 @@ TEST := docker compose -f compose.test.yaml
 DEV := $(TEST) run --rm --no-TTY wornways-dev
 PLATFORM_DIR ?= ../personal-hub
 
-.PHONY: install test lint check down setup up stop
+.PHONY: install test lint check down setup up stop deploy
 
 install: ## npm dependencies into node_modules/ (from package-lock.json), in the image's Node
 	$(TEST) build -q wornways-dev
@@ -33,3 +33,6 @@ up: setup ## Build and start wornways next to the platform, then compose the gat
 
 stop: ## Stop wornways on the platform (its data stays)
 	docker compose down
+
+deploy: ## Deploy the latest main commit to the server once its image is on Docker Hub
+	PLATFORM_DIR=$(PLATFORM_DIR) bin/deploy

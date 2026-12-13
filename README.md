@@ -44,8 +44,26 @@ GitHub Actions runs `make check`'s steps on every pull request and push to `main
 test renders a real short video, so it needs the network for map tiles), and publishes
 `tkotosz/personal-hub-wornways:<commit>` (and `:latest`) to Docker Hub on every push to `main`
 (`image.yml`; the repository secret `DOCKERHUB_TOKEN`, a Docker Hub token with Read & Write).
-Dependabot's grouped updates merge on their own once CI passes. A deploy script that takes the
-image of the deployed commit (as hello's `bin/deploy`) is still to come.
+Dependabot's grouped updates merge on their own once CI passes.
+
+## Deploying
+
+`make deploy` deploys the latest commit on GitHub's `main` to the server, as hello does: it waits
+for that commit's image on Docker Hub (and starts the image build when the commit has none, as
+after a Dependabot auto-merge, which starts no workflow), creates the service's database, broker
+user and service token on the first deploy (`bin/add-service`), copies `compose.yaml` to
+`/opt/services/wornways/`, starts it on the platform's network and composes the gateways' schemas.
+It reads the server's address and the deploy key from personal-hub's `.env.production`
+(`PLATFORM_DIR`, default `../personal-hub`) and needs `gh` logged in. `DRY_RUN=1 bin/deploy`
+prints what would run on the server instead.
+
+Settings, in `/opt/services/wornways/.env` on the server:
+
+- `WORNWAYS_RENDER_CPUS=2` (written by the first deploy: the server measurement showed no gain
+  from more cores), and `DATABASE_URL`, `MESSAGE_BROKER_URL`, `SERVICE_TOKEN` (written by the
+  platform's `bin/add-service`).
+- It uses the platform's files and shares and the activities app (addresses in
+  `compose.yaml`): deploy activities first.
 
 ## The Wornways CLI in the image
 
