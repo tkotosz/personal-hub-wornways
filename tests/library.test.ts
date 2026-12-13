@@ -61,6 +61,14 @@ describe('the library, kept the same as the shared activities folder', () => {
     expect(unknown).toEqual(['act-9']);
   });
 
+  it('syncs when the activities service cannot be asked', async () => {
+    await world.files.put('activities/a.gpx', ride(1));
+    world.directory.all = async function* () {
+      throw new Error('activities is down');
+    };
+    expect(await world.library.sync()).toEqual({ added: 1, removed: 0, activityCount: 1 });
+  });
+
   it('records why a sync failed', async () => {
     world.files.list = async function* () {
       throw new Error('files is down');

@@ -31,10 +31,10 @@ own settings table checks them, so the service never takes a setting the CLI wou
 Measured in the container with made-up activities, 1080×1920 at 30 fps (the development machine,
 12 threads; the server measurement is still to do):
 
-| Video | All threads | 6 cores | 1 core |
-| --- | --- | --- | --- |
-| highlight, 18.2 s (546 frames) | 24 s | – | 125 s |
-| recap, 38.6 s (1,158 frames, 12 activities) | 51 s | 51 s | 145 s |
+| Video                                       | All threads | 6 cores | 1 core |
+| ------------------------------------------- | ----------- | ------- | ------ |
+| highlight, 18.2 s (546 frames)              | 24 s        | –       | 125 s  |
+| recap, 38.6 s (1,158 frames, 12 activities) | 51 s        | 51 s    | 145 s  |
 
 The drawing uses several cores: the worker gets `WORNWAYS_RENDER_CPUS` (default 4).
 

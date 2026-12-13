@@ -4,10 +4,9 @@ name: personal-hub-wornways
 
 x-logging: &logging
   driver: json-file
-  options: { max-size: 10m, max-file: "3" }
+  options: { max-size: 10m, max-file: '3' }
 
-x-environment: &environment
-  # From the platform's bin/add-service (written into .env).
+x-environment: &environment # From the platform's bin/add-service (written into .env).
   DATABASE_URL: ${DATABASE_URL}
   MESSAGE_BROKER_URL: ${MESSAGE_BROKER_URL}
   SERVICE_TOKEN: ${SERVICE_TOKEN}
@@ -36,7 +35,7 @@ services:
     labels:
       personal-hub.subgraph: wornways
       personal-hub.subgraph.admin: http://wornways:8080/graphql/admin
-      personal-hub.metrics: "8080"
+      personal-hub.metrics: '8080'
       # The hub's files (contract/files.md): reads the shared activities folder.
       personal-hub.files.read: activities
     depends_on:

@@ -122,8 +122,13 @@ export class LibrarySync {
 
   private async reconcile(): Promise<SyncResult> {
     if (this.directory) {
-      for await (const activity of this.directory.all())
-        if (activity.filePath) await rememberActivityFile(this.db, activity.id, activity.filePath);
+      // Only for naming activities by the hub's ids: the library syncs without it.
+      try {
+        for await (const activity of this.directory.all())
+          if (activity.filePath) await rememberActivityFile(this.db, activity.id, activity.filePath);
+      } catch (error) {
+        log.warning("The activities service's list was not read", { error: errorText(error) });
+      }
     }
     const library = await this.wornways.openLibrary(this.cacheDir);
     if (!existsSync(path.join(this.cacheDir, 'library', 'activities.json'))) {
