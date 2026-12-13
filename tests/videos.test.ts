@@ -1,0 +1,154 @@
+import { writeFile } from 'node:fs/promises';
+import { describe, expect, it } from 'vitest';
+import { rememberActivityFile } from '../src/library.ts';
+import {
+  cancelRender,
+  deleteVideo,
+  purgeVideos,
+  requestRender,
+  requeueInterrupted,
+  restoreVideo,
+  runNextRender,
+  type RenderDeps,
+} from '../src/videos.ts';
+import { RenderError, type render } from '../src/wornways.ts';
+import { madeUpGpx } from './fixtures/gpx.ts';
+import { eventsOf, useWorld } from './support.ts';
+
+/** Stands in for the CLI: writes a few bytes as the video and reports like the CLI. */
+const fakeRender: typeof render = async ({ out, onProgress }) => {
+  onProgress({ phase: 'rendering', progress: 0.5 });
+  await writeFile(out, 'not really an mp4');
+  return { width: 1080, height: 1920, durationSeconds: 15, frames: 450, activityCount: 1 };
+};
+
+describe('render jobs and videos', () => {
+  const world = useWorld();
+  const deps = (run: typeof render = fakeRender): RenderDeps => ({
+    db: world.db,
+    files: world.files,
+    shares: world.shares,
+    library: world.library,
+    cacheDir: world.cacheDir,
+    run,
+  });
+
+  it('queues a render, runs it, keeps the video in its own folder of files', async () => {
+    const { job, userErrors } = await requestRender(world.db, world.wornways, world.library, {
+      preset: 'highlight',
+      from: '2026-10-01',
+      to: '2026-10-01',
+      share: true,
+    });
+    expect(userErrors).toEqual([]);
+    expect(job).toMatchObject({ state: 'queued', title: 'Highlight 2026-10-01', share: true });
+
+    expect(await runNextRender(deps())).toBe(true);
+    expect(await runNextRender(deps())).toBe(false);
+
+    const done = (await world.db.query('SELECT * FROM render_jobs WHERE id = $1', [job!.id])).rows[0];
+    expect(done).toMatchObject({ state: 'done', progress: 1, error: null });
+    const video = (await world.db.query('SELECT * FROM videos WHERE id = $1', [done.video_id])).rows[0];
+    expect(video).toMatchObject({
+      title: 'Highlight 2026-10-01',
+      preset: 'highlight',
+      width: 1080,
+      height: 1920,
+      duration_seconds: 15,
+      file_path: `wornways/videos/${done.video_id}.mp4`,
+      share_url: `https://share.example.test/${'x'.repeat(22)}`,
+    });
+    expect(video.settings).toEqual([
+      { name: 'preset', value: 'highlight' },
+      { name: 'from', value: '2026-10-01' },
+      { name: 'to', value: '2026-10-01' },
+    ]);
+    expect(world.files.stored.get(video.file_path)).toMatchObject({
+      id: video.file_id,
+      mediaType: 'video/mp4',
+    });
+    expect(world.shares.made).toEqual([{ fileId: video.file_id, expiresInDays: 30 }]);
+    expect((await eventsOf(world.db)).map((e) => e.type)).toEqual([
+      'wornways.render.requested',
+      'wornways.video.rendered',
+    ]);
+  });
+
+  it('refuses settings the CLI refuses, and activities not in the library', async () => {
+    expect(
+      (await requestRender(world.db, world.wornways, world.library, { durationSeconds: 1 })).userErrors,
+    ).toMatchObject([{ path: ['input', 'durationSeconds'], code: 'INVALID' }]);
+    expect(
+      (await requestRender(world.db, world.wornways, world.library, { activityIds: ['nowhere'] })).userErrors,
+    ).toMatchObject([{ path: ['input', 'activityIds'], code: 'NOT_IN_LIBRARY' }]);
+    expect((await world.db.query('SELECT count(*)::int AS n FROM render_jobs')).rows[0].n).toBe(0);
+  });
+
+  it("names the hub's activities by their library ids", async () => {
+    await world.files.put(
+      'activities/a.gpx',
+      madeUpGpx({ start: new Date(Date.UTC(2026, 9, 1, 7)), km: 10 }),
+    );
+    await rememberActivityFile(world.db, 'act-1', 'activities/a.gpx');
+    await world.library.sync();
+    const trackId = (await world.db.query('SELECT track_ids FROM library_files')).rows[0].track_ids[0];
+
+    const { job } = await requestRender(world.db, world.wornways, world.library, {
+      preset: 'highlight',
+      activityIds: ['act-1'],
+    });
+    expect(job!.flags).toEqual(['--preset', 'highlight', '--activity-id', trackId]);
+  });
+
+  it('records a failed render with the reason the CLI gave', async () => {
+    await requestRender(world.db, world.wornways, world.library, { from: '2030' });
+    await runNextRender(
+      deps(async () => {
+        throw new RenderError('nothing matches the filters');
+      }),
+    );
+    const job = (await world.db.query('SELECT * FROM render_jobs')).rows[0];
+    expect(job).toMatchObject({ state: 'failed', error: 'nothing matches the filters' });
+    expect((await eventsOf(world.db)).at(-1)?.type).toBe('wornways.render.failed');
+  });
+
+  it('cancels a queued render only, and queues one left running by a stop again', async () => {
+    const { job } = await requestRender(world.db, world.wornways, world.library, {});
+    expect((await cancelRender(world.db, job!.id)).job).toMatchObject({ state: 'cancelled' });
+    expect((await cancelRender(world.db, job!.id)).userErrors).toMatchObject([{ code: 'NOT_QUEUED' }]);
+
+    const { job: second } = await requestRender(world.db, world.wornways, world.library, {});
+    await world.db.query(`UPDATE render_jobs SET state = 'running' WHERE id = $1`, [second!.id]);
+    expect(await requeueInterrupted(world.db)).toBe(1);
+  });
+
+  it('deletes a video with its file, restores both, purges after 30 days', async () => {
+    await requestRender(world.db, world.wornways, world.library, {});
+    await runNextRender(deps());
+    const video = (await world.db.query('SELECT * FROM videos')).rows[0];
+
+    const deleted = await deleteVideo(world.db, world.files, video.id);
+    expect(deleted.video?.deleted_at).toBeInstanceOf(Date);
+    expect(world.files.stored.get(video.file_path)?.deleted).toBe(true);
+
+    const restored = await restoreVideo(world.db, world.files, video.id);
+    expect(restored.video?.deleted_at).toBeNull();
+    expect(world.files.stored.get(video.file_path)?.deleted).toBe(false);
+
+    await deleteVideo(world.db, world.files, video.id);
+    expect(await purgeVideos(world.db)).toBe(0);
+    await world.db.query(`UPDATE videos SET deleted_at = now() - interval '31 days'`);
+    expect(await purgeVideos(world.db)).toBe(1);
+    expect((await eventsOf(world.db)).map((e) => e.type)).toEqual([
+      'wornways.render.requested',
+      'wornways.video.rendered',
+      'wornways.video.deleted',
+      'wornways.video.restored',
+      'wornways.video.deleted',
+      'wornways.video.purged',
+    ]);
+    expect((await deleteVideo(world.db, world.files, video.id)).userErrors).toMatchObject([
+      { code: 'NOT_FOUND' },
+    ]);
+  });
+});

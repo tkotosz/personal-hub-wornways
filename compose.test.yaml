@@ -1,0 +1,35 @@
+# Tests and type checks on their own, apart from the platform: a PostgreSQL of their own and the
+# image's CLI (the `dev` stage, the source mounted).
+name: personal-hub-wornways-test
+
+services:
+  database:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: wornways
+      POSTGRES_PASSWORD: wornways
+      POSTGRES_DB: wornways
+    ports: ['127.0.0.1:58532:5432']
+    tmpfs: [/var/lib/postgresql]
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U wornways
+      interval: 2s
+      retries: 30
+
+  wornways-dev:
+    build: { context: ., target: dev }
+    image: personal-hub/wornways-dev
+    user: ${HOST_UID:-1000}:${HOST_GID:-1000}
+    working_dir: /app
+    environment:
+      TEST_DATABASE_URL: postgresql://wornways:wornways@database:5432/wornways
+      npm_config_cache: /tmp/npm
+    volumes:
+      - .:/app
+      # Map tiles stay between test runs (the real-render test downloads a few).
+      - wornways-test-tiles:/tiles
+    depends_on:
+      database: { condition: service_healthy }
+
+volumes:
+  wornways-test-tiles:
