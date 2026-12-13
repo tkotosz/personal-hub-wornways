@@ -33,6 +33,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY src ./src
 COPY schema ./schema
+COPY mcp-tools ./mcp-tools
 COPY migrations ./migrations
 RUN mkdir -p /cache /tmp && chown node:node /cache
 USER node

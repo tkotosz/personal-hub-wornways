@@ -1,5 +1,7 @@
-// The HTTP side: GraphQL (/graphql/admin), /health, /metrics. The worker (src/worker.ts)
-// renders and syncs; both run from the same image.
+// The HTTP side: GraphQL (/graphql/admin), /health, /metrics, and its MCP tool files
+// (/mcp-tools/admin.graphql, collected by the platform: personal-hub's contract/mcp-tools.md).
+// The worker (src/worker.ts) renders and syncs; both run from the same image.
+import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createYoga } from 'graphql-yoga';
 import { configFromEnv } from './config.ts';
@@ -68,6 +70,10 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
         (text) => response.writeHead(200, { 'content-type': 'text/plain; version=0.0.4' }).end(text),
         (error) => response.writeHead(500).end(errorText(error)),
       );
+    if (url === '/mcp-tools/admin.graphql' && request.method === 'GET') {
+      const tools = readFileSync(new URL('../mcp-tools/admin.graphql', import.meta.url));
+      return void response.writeHead(200, { 'content-type': 'application/graphql; charset=utf-8' }).end(tools);
+    }
     if (url.startsWith('/graphql/admin')) return void yoga(request, response);
     response.writeHead(404).end();
   });

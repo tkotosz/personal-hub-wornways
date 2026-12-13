@@ -35,6 +35,8 @@ services:
     labels:
       personal-hub.subgraph: wornways
       personal-hub.subgraph.admin: http://wornways:8080/graphql/admin
+      # Its MCP tool files (GET /mcp-tools/admin.graphql), collected by the platform.
+      personal-hub.mcp-tools: admin
       personal-hub.metrics: '8080'
       # The hub's files (contract/files.md): reads the shared activities folder.
       personal-hub.files.read: activities

@@ -1,0 +1,78 @@
+# The wornways service's tools for Claude: Wornways replay videos of the owner's activities,
+# rendered on the server, as the admin app's Videos screen does. Sharing a video goes through
+# shares_create with the video's `file.id`. `{ADMIN_URL}` is the admin app's address.
+
+mutation WornwaysRender(
+  $preset: String
+  $from: String
+  $to: String
+  $sports: [String!]
+  $activityIds: [ID!]
+  $durationSeconds: Int
+  $size: String
+  $camera: String
+  $title: String
+  $settings: [RenderSettingInput!]
+)
+@mcpTool(name: "wornways_render", description: "Starts rendering a Wornways replay video of the owner's activities on the server; it takes about a minute (renders run one at a time), so follow it with wornways_render_status. `preset`: recap (activities in date order, home framed, then totals), all-at-once (every activity starts together at its real pace), multiday-trip (one day after another, camera following), highlight (one activity, 15 s, camera following). `from`/`to`: a day, month or year (2026-11-05, 2026-11, 2026). `sports`: Garmin's keys (cycling, running, …). `activityIds`: the hub's activity ids (activities_list). `durationSeconds` 5–60; `size` story (1080x1920, default), square, landscape or WxH; `camera` zoom, fixed, follow or home; `settings`: any other CLI setting by name (wornways_render_settings lists them). Leave out what the preset should decide. userErrors explains a refused setting.") {
+  renderVideo(
+    input: {
+      preset: $preset
+      from: $from
+      to: $to
+      sports: $sports
+      activityIds: $activityIds
+      durationSeconds: $durationSeconds
+      size: $size
+      camera: $camera
+      title: $title
+      settings: $settings
+    }
+  ) {
+    render { id state title queuePosition }
+    userErrors { path code message }
+  }
+}
+
+query WornwaysRenderStatus($id: ID!)
+@mcpTool(name: "wornways_render_status", description: "How a render is going: QUEUED (queuePosition renders before it), RUNNING (phase LIBRARY, MAP, RENDERING or ENCODING; progress 0 to 1), DONE (with the video: it plays at {ADMIN_URL}/videos?video=<video id>), FAILED (error says why, e.g. nothing matched the filters). Ask again every 15–30 seconds while it runs.") {
+  render(id: $id) {
+    id state title phase progress queuePosition error createdAt startedAt finishedAt
+    video { id title durationSeconds width height activityCount file { id } }
+  }
+}
+
+query WornwaysListVideos($first: Int = 20, $after: String)
+@mcpTool(name: "wornways_list_videos", description: "The owner's Wornways videos, newest first, with the settings each was made with. A video plays at {ADMIN_URL}/videos?video=<id>; to share one publicly, shares_create with its `file.id`. Page with `after` = the previous page's endCursor.") {
+  videos(first: $first, after: $after) {
+    nodes {
+      id title preset durationSeconds width height activityCount sizeBytes createdAt shareUrl
+      settings { name value }
+      file { id }
+    }
+    pageInfo { hasNextPage endCursor }
+    totalCount
+  }
+}
+
+query WornwaysRenderSettings
+@mcpTool(name: "wornways_render_settings", description: "Every render setting the Wornways CLI takes (name, group, help, type, choices, default), for wornways_render's `settings`, and the activity library the renders read (how many activities, when it was last synced).") {
+  renderSettings { name group help type choices defaultValue }
+  library { activityCount lastSyncAt lastSyncError }
+}
+
+mutation WornwaysDeleteVideo($id: ID!)
+@mcpTool(name: "wornways_delete_video", description: "Deletes a video and its file; it can be restored for 30 days (wornways_restore_video), then it is purged.") {
+  deleteVideo(id: $id) {
+    video { id title deletedAt }
+    userErrors { path code message }
+  }
+}
+
+mutation WornwaysRestoreVideo($id: ID!)
+@mcpTool(name: "wornways_restore_video", description: "Undoes a video's delete within 30 days, its file with it.") {
+  restoreVideo(id: $id) {
+    video { id title deletedAt }
+    userErrors { path code message }
+  }
+}
