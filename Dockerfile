@@ -3,7 +3,7 @@
 
 # --- The Wornways CLI, built from the release tag (engine and CLI only, not the web app) ---
 FROM node:26.15.0-alpine AS wornways
-ARG WORNWAYS_TAG=v0.14.2
+ARG WORNWAYS_TAG=v0.14.3
 RUN apk add --no-cache git
 WORKDIR /opt/wornways
 RUN git clone --depth 1 --branch "$WORNWAYS_TAG" https://github.com/tkotosz/wornways.git . \
