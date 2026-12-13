@@ -68,7 +68,7 @@ Settings, in `/opt/services/wornways/.env` on the server:
 ## The Wornways CLI in the image
 
 The image builds the CLI from the public repository at the tag in the Dockerfile
-(`WORNWAYS_TAG`, now `v0.14.2`): the engine and the CLI only. To move to a newer release, change
+(`WORNWAYS_TAG`, now `v0.14.3`): the engine and the CLI only. To move to a newer release, change
 the tag, build, and run the tests (they use the CLI's settings table and library).
 
 ## License
