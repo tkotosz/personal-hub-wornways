@@ -33,6 +33,13 @@ describe('the library, kept the same as the shared activities folder', () => {
     expect(await world.library.sync()).toEqual({ added: 1, removed: 0, activityCount: 1 });
   });
 
+  it('tries an unreadable file again on the next sync', async () => {
+    await world.files.put('activities/broken.fit', 'not a FIT file');
+    expect(await world.library.sync()).toEqual({ added: 0, removed: 0, activityCount: 0 });
+    expect((await world.db.query('SELECT count(*)::int AS n FROM library_files')).rows[0].n).toBe(0);
+    expect(await world.library.sync()).toEqual({ added: 0, removed: 0, activityCount: 0 });
+  });
+
   it('takes a removed file out, and a replaced one in again', async () => {
     await world.files.put('activities/a.gpx', ride(1));
     await world.files.put('activities/b.gpx', ride(3));

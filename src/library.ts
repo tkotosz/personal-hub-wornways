@@ -168,12 +168,14 @@ export class LibrarySync {
           const result = await this.wornways.importInto(library, [local]);
           for (const { file, reason } of result.unreadable)
             log.warning('Activity file not read', { path: filePath, file, reason });
+          await rm(local, { force: true });
+          // Not read: not recorded, so the next sync tries it again (a later CLI may read it).
+          if (result.unreadable.length > 0 && result.activities.length === 0) continue;
           await this.db.query(
             `INSERT INTO library_files (path, sha256, track_ids, imported_at) VALUES ($1, $2, $3, now())
              ON CONFLICT (path) DO UPDATE SET sha256 = $2, track_ids = $3, imported_at = now()`,
             [filePath, sha256, JSON.stringify(result.activities.map((a) => a.id))],
           );
-          await rm(local, { force: true });
           added++;
         }
       } finally {
