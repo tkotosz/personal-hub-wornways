@@ -38,6 +38,15 @@ Measured in the container with made-up activities, 1080×1920 at 30 fps (the dev
 
 The drawing uses several cores: the worker gets `WORNWAYS_RENDER_CPUS` (default 4).
 
+## Search
+
+Videos are findable through the platform's search service (personal-hub `contract/search.md`,
+`src/search.ts`): a video rendered or restored sends its search document
+(`wornways.searchDocument.updated`: its title, `/videos/<id>` as the link, when it was rendered as
+the date), a deleted one sends `wornways.searchDocument.deleted`; the worker answers
+`search.reindex.requested` by sending every video not deleted again, at most 200 a second, then
+`wornways.searchReindex.completed`.
+
 ## CI and the image
 
 GitHub Actions runs `make check`'s steps on every pull request and push to `main` (`ci.yml`; one

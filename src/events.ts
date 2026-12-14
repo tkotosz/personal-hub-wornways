@@ -10,11 +10,14 @@ export const EXCHANGE = 'events';
 /** This service's queue (the broker user may use queues named wornways or wornways.*). */
 export const QUEUE = 'wornways';
 /** What this service listens to. */
-export const BINDINGS = ['activities.activity.imported'];
+export const BINDINGS = ['activities.activity.imported', 'search.reindex.requested'];
 
 export type EventContext = { traceparent?: string | null; correlationId?: string | null };
 
-/** Records an event in the same transaction as the change it announces. */
+/**
+ * Records an event in the same transaction as the change it announces. Its time is the clock's,
+ * not the transaction's start, so events of one transaction keep the order they were recorded in.
+ */
 export async function recordEvent(
   tx: Queryable,
   type: string,
@@ -24,7 +27,7 @@ export async function recordEvent(
 ): Promise<void> {
   await tx.query(
     `INSERT INTO outbox (id, type, subject, data, traceparent, correlation_id, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, now())`,
+     VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp())`,
     [
       uuidv7(),
       type,

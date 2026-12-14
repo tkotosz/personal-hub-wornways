@@ -6,6 +6,7 @@ import { consume, openBroker, sendOutbox, type ReceivedEvent } from './events.ts
 import { HttpFiles } from './files.ts';
 import { GraphqlActivityDirectory, LibrarySync, rememberActivityFile } from './library.ts';
 import { errorText, log } from './log.ts';
+import { resendSearchDocuments } from './search.ts';
 import { GraphqlShares } from './shares.ts';
 import { purgeVideos, requeueInterrupted, runNextRender } from './videos.ts';
 import { Wornways } from './wornways.ts';
@@ -77,6 +78,11 @@ await consume(db, receiving, async (event: ReceivedEvent) => {
     const { id, path } = event.data as { id?: string; path?: string | null };
     if (id && path) await rememberActivityFile(db, id, path);
     await library.sync();
+  }
+  if (event.type === 'search.reindex.requested') {
+    const sent = await resendSearchDocuments(db, event.data);
+    if (sent !== null)
+      log.info('Search documents sent again for a reindex', { reindexId: event.data.reindexId, count: sent });
   }
 });
 
