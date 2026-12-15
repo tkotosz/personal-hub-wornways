@@ -99,6 +99,33 @@ describe('the admin subgraph', () => {
     });
   });
 
+  it('marks renders and their videos automatic when an automation asks; by hand by default', async () => {
+    const renderVideo = `mutation ($input: RenderVideoInput!) { renderVideo(input: $input) {
+      render { id automatic } userErrors { code } } }`;
+    const automatic = (await ask(renderVideo, { input: { preset: 'highlight', automatic: true } })).data!
+      .renderVideo.render;
+    const byHand = (await ask(renderVideo, { input: { preset: 'highlight' } })).data!.renderVideo.render;
+    expect(automatic.automatic).toBe(true);
+    expect(byHand.automatic).toBe(false);
+
+    const run = async ({ out }: { out: string }) => {
+      await (await import('node:fs/promises')).writeFile(out, 'mp4');
+      return { width: 1080, height: 1920, durationSeconds: 15, frames: 450, activityCount: 1 };
+    };
+    await runNextRender({ ...world, run });
+    await runNextRender({ ...world, run });
+
+    const status = await ask(`query ($id: ID!) { render(id: $id) { automatic video { automatic } } }`, {
+      id: automatic.id,
+    });
+    expect(status.data!.render).toEqual({ automatic: true, video: { automatic: true } });
+    const listed = await ask('{ videos { nodes { automatic render { id } } } }');
+    expect(listed.data!.videos.nodes).toEqual([
+      { automatic: false, render: { id: byHand.id } },
+      { automatic: true, render: { id: automatic.id } },
+    ]);
+  });
+
   it('answers userErrors for settings the CLI refuses, and lists the settings', async () => {
     const refused = await ask(
       `mutation { renderVideo(input: { settings: [{ name: "camera", value: "sideways" }] }) {

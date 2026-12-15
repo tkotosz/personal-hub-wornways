@@ -85,6 +85,26 @@ describe('render jobs and videos', () => {
     });
   });
 
+  it('marks a render asked for by an automation automatic, and the video made from it; by hand by default', async () => {
+    const { job: automatic } = await requestRender(world.db, world.wornways, world.library, {
+      preset: 'highlight',
+      automatic: true,
+    });
+    const { job: byHand } = await requestRender(world.db, world.wornways, world.library, {
+      preset: 'highlight',
+    });
+    expect(automatic).toMatchObject({ automatic: true, flags: ['--preset', 'highlight'] });
+    expect(byHand).toMatchObject({ automatic: false });
+
+    await runNextRender(deps());
+    await runNextRender(deps());
+    const videos = (await world.db.query('SELECT job_id, automatic FROM videos ORDER BY id')).rows;
+    expect(videos).toEqual([
+      { job_id: automatic!.id, automatic: true },
+      { job_id: byHand!.id, automatic: false },
+    ]);
+  });
+
   it('refuses settings the CLI refuses, and activities not in the library', async () => {
     expect(
       (await requestRender(world.db, world.wornways, world.library, { durationSeconds: 1 })).userErrors,

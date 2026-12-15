@@ -16,6 +16,8 @@ export type RenderInput = {
   /** Any other setting of the CLI, by its flag name; switches as "true" or "false". */
   settings?: readonly { name: string; value: string }[] | null;
   share?: boolean | null;
+  /** Asked for by an automation, not by hand. */
+  automatic?: boolean | null;
 };
 
 export type UserError = { path: string[]; code: string; message: string };

@@ -31,6 +31,7 @@ export type JobRow = {
   flags: string[];
   title: string;
   share: boolean;
+  automatic: boolean;
   phase: string | null;
   progress: number;
   error: string | null;
@@ -54,6 +55,7 @@ export type VideoRow = {
   file_path: string;
   file_id: string;
   share_url: string | null;
+  automatic: boolean;
   created_at: Date;
   deleted_at: Date | null;
 };
@@ -83,14 +85,15 @@ export async function requestRender(
   const id = uuidv7();
   const job = await transaction(db, async (tx) => {
     const { rows } = await tx.query<JobRow>(
-      `INSERT INTO render_jobs (id, state, input, flags, title, share, created_at)
-       VALUES ($1, 'queued', $2, $3, $4, $5, now()) RETURNING *`,
+      `INSERT INTO render_jobs (id, state, input, flags, title, share, automatic, created_at)
+       VALUES ($1, 'queued', $2, $3, $4, $5, $6, now()) RETURNING *`,
       [
         id,
         JSON.stringify(input),
         JSON.stringify(checked.render.flags),
         checked.render.title,
         input.share === true,
+        input.automatic === true,
       ],
     );
     await recordEvent(tx, 'wornways.render.requested', id, { id }, context);
@@ -211,8 +214,8 @@ async function finishRender(deps: RenderDeps, job: JobRow, out: string, report: 
   await transaction(deps.db, async (tx) => {
     await tx.query(
       `INSERT INTO videos (id, job_id, title, preset, settings, width, height, duration_seconds, activity_count,
-                           size_bytes, file_path, file_id, share_url, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now())`,
+                           size_bytes, file_path, file_id, share_url, automatic, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, now())`,
       [
         videoId,
         job.id,
@@ -227,6 +230,7 @@ async function finishRender(deps: RenderDeps, job: JobRow, out: string, report: 
         filePath,
         stored.id,
         shareUrl,
+        job.automatic,
       ],
     );
     await tx.query(

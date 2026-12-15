@@ -23,6 +23,8 @@ type Video @key(fields: "id") {
   file: File!
   "A public link made with the video (render with share: true), or null. More links: shares."
   shareUrl: String
+  "Made by an automation (renderVideo with automatic: true), not by hand: the admin app deletes it after it is shared."
+  automatic: Boolean!
   createdAt: DateTime!
   "Soft delete: set when deleted; restorable for 30 days, then purged."
   deletedAt: DateTime
@@ -64,6 +66,8 @@ type RenderJob {
   "The CLI flags it runs with."
   flags: [String!]!
   share: Boolean!
+  "Made by an automation (renderVideo with automatic: true), not by hand: the admin app deletes it after it is shared."
+  automatic: Boolean!
   video: Video
   createdAt: DateTime!
   startedAt: DateTime
@@ -144,6 +148,8 @@ input RenderVideoInput {
   settings: [RenderSettingInput!]
   "Also make a public link (30 days) when the video is done."
   share: Boolean = false
+  "Asked for by an automation, not by hand: the admin app deletes the video after it is shared."
+  automatic: Boolean = false
 }
 
 type RenderJobPayload {

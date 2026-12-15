@@ -13,8 +13,9 @@ mutation WornwaysRender(
   $camera: String
   $title: String
   $settings: [RenderSettingInput!]
+  $automatic: Boolean
 )
-@mcpTool(name: "wornways_render", description: "Starts rendering a Wornways replay video of the owner's activities on the server; it takes about a minute (renders run one at a time), so follow it with wornways_render_status. `preset`: recap (activities in date order, home framed, then totals), all-at-once (every activity starts together at its real pace), multiday-trip (one day after another, camera following), highlight (one activity, 15 s, camera following). `from`/`to`: a day, month or year (2026-11-05, 2026-11, 2026). `sports`: Garmin's keys (cycling, running, …). `activityIds`: the hub's activity ids (activities_list). `durationSeconds` 5–60; `size` story (1080x1920, default), square, landscape or WxH; `camera` zoom, fixed, follow or home; `settings`: any other CLI setting by name (wornways_render_settings lists them). Leave out what the preset should decide. userErrors explains a refused setting.") {
+@mcpTool(name: "wornways_render", description: "Starts rendering a Wornways replay video of the owner's activities on the server; it takes about a minute (renders run one at a time), so follow it with wornways_render_status. `preset`: recap (activities in date order, home framed, then totals), all-at-once (every activity starts together at its real pace), multiday-trip (one day after another, camera following), highlight (one activity, 15 s, camera following). `from`/`to`: a day, month or year (2026-11-05, 2026-11, 2026). `sports`: Garmin's keys (cycling, running, …). `activityIds`: the hub's activity ids (activities_list). `durationSeconds` 5–60; `size` story (1080x1920, default), square, landscape or WxH; `camera` zoom, fixed, follow or home; `settings`: any other CLI setting by name (wornways_render_settings lists them). `automatic`: true when an automation asks, so the video is deleted after it is shared. Leave out what the preset should decide. userErrors explains a refused setting.") {
   renderVideo(
     input: {
       preset: $preset
@@ -27,6 +28,7 @@ mutation WornwaysRender(
       camera: $camera
       title: $title
       settings: $settings
+      automatic: $automatic
     }
   ) {
     render { id state title queuePosition }
@@ -37,8 +39,8 @@ mutation WornwaysRender(
 query WornwaysRenderStatus($id: ID!)
 @mcpTool(name: "wornways_render_status", description: "How a render is going: QUEUED (queuePosition renders before it), RUNNING (phase LIBRARY, MAP, RENDERING or ENCODING; progress 0 to 1), DONE (with the video: it plays at {ADMIN_URL}/videos?video=<video id>), FAILED (error says why, e.g. nothing matched the filters). Ask again every 15–30 seconds while it runs.") {
   render(id: $id) {
-    id state title phase progress queuePosition error createdAt startedAt finishedAt
-    video { id title durationSeconds width height activityCount file { id } }
+    id state title phase progress queuePosition error automatic createdAt startedAt finishedAt
+    video { id title durationSeconds width height activityCount automatic file { id } }
   }
 }
 
@@ -46,7 +48,7 @@ query WornwaysListVideos($first: Int = 20, $after: String)
 @mcpTool(name: "wornways_list_videos", description: "The owner's Wornways videos, newest first, with the settings each was made with. A video plays at {ADMIN_URL}/videos?video=<id>; to share one publicly, shares_create with its `file.id`. Page with `after` = the previous page's endCursor.") {
   videos(first: $first, after: $after) {
     nodes {
-      id title preset durationSeconds width height activityCount sizeBytes createdAt shareUrl
+      id title preset durationSeconds width height activityCount sizeBytes createdAt shareUrl automatic
       settings { name value }
       file { id }
     }
