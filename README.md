@@ -65,6 +65,10 @@ user and service token on the first deploy (`bin/add-service`), copies `compose.
 It reads the server's address and the deploy key from personal-hub's `.env.production`
 (`PLATFORM_DIR`, default `../personal-hub`) and needs `gh` logged in. `DRY_RUN=1 bin/deploy`
 prints what would run on the server instead.
+Before anything changes on the server, personal-hub's `bin/schema-check` has the schema registry
+check the commit's `schema/` and `mcp-tools/` files against the live APIs, and a refusal (a breaking
+change, or one that breaks a tool or a public operation) stops the deploy; `ACCEPT_BREAKING=1 make
+deploy` lets breaking changes through on purpose.
 
 Settings, in `/opt/services/wornways/.env` on the server:
 
