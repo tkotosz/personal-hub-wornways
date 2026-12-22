@@ -14,14 +14,21 @@ key decisions.
 - `make test`: Vitest. One test renders a real (short, small) video: it needs the network for map
   tiles (cached in the `wornways-test-tiles` volume).
 - `make lint`: `tsc --noEmit` (strict) and Prettier.
-- `make up` / `make stop`: run it next to a running personal-hub (`../personal-hub`, or
-  `PLATFORM_DIR`).
+
+This repository builds a Docker image and knows nothing of where or how it runs. What the image accepts is
+in the README ("The image"): keep it in step with the code. Which version runs, with which settings,
+containers, labels and volumes, is decided in personal-hub (`services/wornways.yaml`), and so is running this
+checkout on the local hub (there: `make dev service=wornways`).
+
+**A release** is a GitHub release `vX.Y.Z` on `main` (`gh release create v1.2.3 --generate-notes`): it runs the
+checks and publishes `tkotosz/personal-hub-wornways:X.Y.Z`, once; the tag is the only version. Its notes say
+when a release needs a new setting, container or event label, which then changes in personal-hub with the version.
 
 ## Layout
 
 - `src/server.ts`: HTTP: `/graphql/admin` (the subgraph, `src/graphql.ts`, `schema/admin.graphql`),
   `/health`, `/metrics` (`src/metrics.ts`), and its tools for Claude, `mcp-tools/admin.graphql`
-  at `/mcp-tools/admin.graphql` (label `personal-hub.mcp-tools`; personal-hub's
+  at `/mcp-tools/admin.graphql` (personal-hub's
   `contract/mcp-tools.md`). Its screens are in the admin app (`personal-hub-admin`).
 - `src/worker.ts`: the worker: events out (outbox) and in, the library sync, the renders one at a
   time, the daily purge.
