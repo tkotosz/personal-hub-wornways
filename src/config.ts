@@ -3,7 +3,7 @@
 export type Config = {
   port: number;
   databaseUrl: string;
-  /** amqp://…/%2f, written by personal-hub's bin/add-service. */
+  /** amqp://…/%2f, RabbitMQ with the events exchange. */
   brokerUrl: string;
   /** This service's identity towards the platform's services (files, shares). */
   serviceToken: string;

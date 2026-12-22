@@ -7,19 +7,11 @@ service fills); the videos go to the service's own folder there. The admin app a
 the platform's MCP gateway) start renders, follow them, and play, share, delete and restore the
 videos.
 
-## Running it
-
-Next to a running personal-hub (`../personal-hub`, or `PLATFORM_DIR`), with the files service
-(and, for activities by the hub's ids and public links, the activities and shares services):
-
-```sh
-make up        # .env, database, broker user and token (bin/add-service), build, start, compose
-make stop      # stop it (its data stays)
-```
+## Working on it
 
 `make test` (Vitest: unit, the database, the CLI's library, one real render; needs the network for
-map tiles) and `make lint` (TypeScript, Prettier) run on their own, with a PostgreSQL of their own
-(`compose.test.yaml`, port 58532).
+map tiles) and `make lint` (TypeScript, Prettier) need only Docker: they have a PostgreSQL of their own
+(`compose.test.yaml`, port 58532). To run a checkout on a local personal-hub: `make dev service=wornways` there.
 
 ## Rendering
 
@@ -36,7 +28,7 @@ Measured in the container with made-up activities, 1080×1920 at 30 fps (the dev
 | highlight, 18.2 s (546 frames)              | 24 s        | –       | 125 s  |
 | recap, 38.6 s (1,158 frames, 12 activities) | 51 s        | 51 s    | 145 s  |
 
-The drawing uses several cores: the worker gets `WORNWAYS_RENDER_CPUS` (default 4).
+The drawing uses several cores ("The image").
 
 ## Search
 
@@ -47,36 +39,31 @@ the date), a deleted one sends `wornways.searchDocument.deleted`; the worker ans
 `search.reindex.requested` by sending every video not deleted again, at most 200 a second, then
 `wornways.searchReindex.completed`.
 
-## CI and the image
+## The image
 
-GitHub Actions runs `make check`'s steps on every pull request and push to `main` (`ci.yml`; one
-test renders a real short video, so it needs the network for map tiles), and publishes
-`tkotosz/personal-hub-wornways:<commit>` (and `:latest`) to Docker Hub on every push to `main`
-(`image.yml`; the repository secret `DOCKERHUB_TOKEN`, a Docker Hub token with Read & Write).
-Dependabot's grouped updates merge on their own once CI passes.
+`tkotosz/personal-hub-wornways:X.Y.Z`, published by the release `vX.Y.Z` (`release.yml`; the repository secret
+`DOCKERHUB_TOKEN`, a Docker Hub token with Read & Write) once the checks passed. Dependabot's grouped
+updates merge on their own once CI passes. HTTP on port 8080: `/graphql/admin`, `/mcp-tools/admin.graphql`,
+`/health`, `/metrics`.
 
-## Deploying
+| Setting                  | What it is                                                                   |
+| ------------------------ | ---------------------------------------------------------------------------- |
+| `DATABASE_URL`           | PostgreSQL, `postgresql://user:password@host:5432/database`                  |
+| `MESSAGE_BROKER_URL`     | RabbitMQ with the events exchange, `amqp://user:password@host:5672/%2f`      |
+| `SERVICE_TOKEN`          | Its identity towards files, shares and activities                            |
+| `FILES_URL`              | Files: activities in, videos out                                             |
+| `SHARES_GRAPHQL_URL`     | Shares: a public link to a video                                             |
+| `ACTIVITIES_GRAPHQL_URL` | Activities: which file each of the hub's activities has                      |
+| `CACHE_DIR`              | The worker's folder for the CLI's library, map tiles and renders in progress |
 
-`make deploy` deploys the latest commit on GitHub's `main` to the server, as hello does: it waits
-for that commit's image on Docker Hub (and starts the image build when the commit has none, as
-after a Dependabot auto-merge, which starts no workflow), creates the service's database, broker
-user and service token on the first deploy (`bin/add-service`), copies `compose.yaml` to
-`/opt/services/wornways/`, starts it on the platform's network and composes the gateways' schemas.
-It reads the server's address and the deploy key from personal-hub's `.env.production`
-(`PLATFORM_DIR`, default `../personal-hub`) and needs `gh` logged in. `DRY_RUN=1 bin/deploy`
-prints what would run on the server instead.
-Before anything changes on the server, personal-hub's `bin/schema-check` has the schema registry
-check the commit's `schema/` and `mcp-tools/` files against the live APIs, and a refusal (a breaking
-change, or one that breaks a tool or a public operation) stops the deploy; `ACCEPT_BREAKING=1 make
-deploy` lets breaking changes through on purpose.
+| Command               | When                                                                        |
+| --------------------- | --------------------------------------------------------------------------- |
+| (the image's own)     | The HTTP server                                                             |
+| `node src/migrate.ts` | Once before each new version starts: migrations, the exchange and the queue |
+| `node src/worker.ts`  | Always running: the events, the library, the renders one at a time          |
 
-Settings, in `/opt/services/wornways/.env` on the server:
-
-- `WORNWAYS_RENDER_CPUS=2` (written by the first deploy: the server measurement showed no gain
-  from more cores), and `DATABASE_URL`, `MESSAGE_BROKER_URL`, `SERVICE_TOKEN` (written by the
-  platform's `bin/add-service`).
-- It uses the platform's files and shares and the activities app (addresses in
-  `compose.yaml`): deploy activities first.
+It writes to `/tmp` and, the worker, to `CACHE_DIR`, which may be emptied at any time. A render uses the cores the
+worker is given: up to 4 help on the development machine, more than 2 did not on the server.
 
 ## The Wornways CLI in the image
 
