@@ -12,7 +12,21 @@ export const QUEUE = 'wornways';
 /** What this service listens to. */
 export const BINDINGS = ['activities.activity.imported', 'search.reindex.requested'];
 
-export type EventContext = { traceparent?: string | null; correlationId?: string | null };
+/**
+ * The request a change comes from. `actor` is who did it (contract/events.md, "Who did it"): null
+ * in a request that names nobody, left out where there is no request (the worker: the system).
+ */
+export type EventContext = {
+  traceparent?: string | null;
+  correlationId?: string | null;
+  actor?: string | null;
+};
+
+/** Who acts in a request, from its `x-hub-client`: the admin app is the owner, any other client itself. */
+export function actorOf(client: string | null): string | null {
+  if (client === 'admin-app') return 'owner';
+  return client !== null && /^[a-z][a-z0-9-]{0,63}$/.test(client) ? client : null;
+}
 
 /**
  * Records an event in the same transaction as the change it announces. Its time is the clock's,
@@ -26,8 +40,8 @@ export async function recordEvent(
   context: EventContext = {},
 ): Promise<void> {
   await tx.query(
-    `INSERT INTO outbox (id, type, subject, data, traceparent, correlation_id, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp())`,
+    `INSERT INTO outbox (id, type, subject, data, traceparent, correlation_id, actor, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, clock_timestamp())`,
     [
       uuidv7(),
       type,
@@ -35,6 +49,7 @@ export async function recordEvent(
       JSON.stringify(data),
       context.traceparent ?? null,
       context.correlationId ?? null,
+      context.actor === undefined ? 'system' : context.actor,
     ],
   );
 }
@@ -61,6 +76,7 @@ export async function sendOutbox(db: Db, channel: amqp.ConfirmChannel, limit = 1
     data: Record<string, unknown>;
     traceparent: string | null;
     correlation_id: string | null;
+    actor: string | null;
     created_at: Date;
   }>('SELECT * FROM outbox WHERE sent_at IS NULL ORDER BY created_at, id LIMIT $1', [limit]);
   for (const row of rows) {
@@ -75,6 +91,7 @@ export async function sendOutbox(db: Db, channel: amqp.ConfirmChannel, limit = 1
       data: row.data,
       ...(row.traceparent ? { traceparent: row.traceparent } : {}),
       ...(row.correlation_id ? { correlationid: row.correlation_id } : {}),
+      ...(row.actor ? { actor: row.actor } : {}),
     };
     channel.publish(EXCHANGE, row.type, Buffer.from(JSON.stringify(event)), {
       contentType: 'application/cloudevents+json',

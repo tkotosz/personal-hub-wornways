@@ -6,6 +6,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { createYoga } from 'graphql-yoga';
 import { configFromEnv } from './config.ts';
 import { connect } from './db.ts';
+import { actorOf } from './events.ts';
 import { HttpFiles } from './files.ts';
 import { adminSchema, type RequestContext } from './graphql.ts';
 import { GraphqlActivityDirectory, LibrarySync } from './library.ts';
@@ -38,6 +39,7 @@ const yoga = createYoga<RequestContext>({
     events: {
       traceparent: request.headers.get('traceparent'),
       correlationId: request.headers.get('x-correlation-id'),
+      actor: actorOf(request.headers.get('x-hub-client')),
     },
   }),
 });

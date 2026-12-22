@@ -16,6 +16,7 @@ describe('the admin subgraph', () => {
         events: {
           traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
           correlationId: 'c-1',
+          actor: 'claude',
         },
       }),
     });
@@ -44,9 +45,10 @@ describe('the admin subgraph', () => {
     expect(requested.errors).toBeUndefined();
     const render = requested.data!.renderVideo.render;
     expect(render).toMatchObject({ state: 'QUEUED', title: 'Highlight 2026-10-01', queuePosition: 0 });
-    expect((await world.db.query('SELECT traceparent, correlation_id FROM outbox')).rows[0]).toEqual({
+    expect((await world.db.query('SELECT traceparent, correlation_id, actor FROM outbox')).rows[0]).toEqual({
       traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
       correlation_id: 'c-1',
+      actor: 'claude',
     });
 
     await runNextRender({
