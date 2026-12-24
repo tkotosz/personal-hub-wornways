@@ -8,7 +8,7 @@ import path from 'node:path';
 import type { Db } from './db.ts';
 import type { Files } from './files.ts';
 import { errorText, log } from './log.ts';
-import type { Wornways } from './wornways.ts';
+import type { CliLibrary, ImportedTrack, Wornways } from './wornways.ts';
 
 export const ACTIVITIES_FOLDER = 'activities';
 /** Files the CLI reads; anything else in the folder (notes, exports being imported) is skipped. */
@@ -16,13 +16,16 @@ const ACTIVITY_FILE = /\.(fit|gpx|tcx)(\.gz)?$/i;
 
 export type SyncResult = { added: number; removed: number; activityCount: number };
 
+/** One of the hub's activities, as the activities service lists it. */
+export type HubActivity = { id: string; name: string; sport: string; filePath: string | null };
+
 /**
- * Which file each of the hub's activities has. Events tell this service about new activities;
+ * Which file each of the hub's activities has, and what it is called. Events tell this service about new activities;
  * the ones imported before it ran are read once a sync from the activities service's GraphQL on
  * the platform's network (its API, not its database).
  */
 export interface ActivityDirectory {
-  all(): AsyncIterable<{ id: string; filePath: string | null }>;
+  all(): AsyncIterable<HubActivity>;
 }
 
 export class GraphqlActivityDirectory implements ActivityDirectory {
@@ -36,7 +39,7 @@ export class GraphqlActivityDirectory implements ActivityDirectory {
     this.fetchFn = fetchFn;
   }
 
-  async *all(): AsyncIterable<{ id: string; filePath: string | null }> {
+  async *all(): AsyncIterable<HubActivity> {
     let after: string | null = null;
     do {
       const response = await this.fetchFn(this.url, {
@@ -44,7 +47,7 @@ export class GraphqlActivityDirectory implements ActivityDirectory {
         headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' },
         body: JSON.stringify({
           query: `query ($after: String) { activities(first: 100, after: $after) {
-            nodes { id filePath } pageInfo { hasNextPage endCursor } } }`,
+            nodes { id name sport filePath } pageInfo { hasNextPage endCursor } } }`,
           variables: { after },
         }),
       });
@@ -53,7 +56,7 @@ export class GraphqlActivityDirectory implements ActivityDirectory {
         errors?: Array<{ message: string }>;
         data?: {
           activities: {
-            nodes: Array<{ id: string; filePath: string | null }>;
+            nodes: HubActivity[];
             pageInfo: { hasNextPage: boolean; endCursor: string | null };
           };
         };
@@ -121,11 +124,15 @@ export class LibrarySync {
   }
 
   private async reconcile(): Promise<SyncResult> {
+    const listed: HubActivity[] = [];
     if (this.directory) {
-      // Only for naming activities by the hub's ids: the library syncs without it.
+      // Only for the hub's ids and names of activities: the library syncs without it.
       try {
-        for await (const activity of this.directory.all())
-          if (activity.filePath) await rememberActivityFile(this.db, activity.id, activity.filePath);
+        for await (const activity of this.directory.all()) {
+          if (!activity.filePath) continue;
+          await rememberActivityFile(this.db, activity.id, activity.filePath);
+          listed.push(activity);
+        }
       } catch (error) {
         log.warning("The activities service's list was not read", { error: errorText(error) });
       }
@@ -182,7 +189,29 @@ export class LibrarySync {
         await rm(folder, { recursive: true, force: true });
       }
     }
+    await this.nameAsInHub(library, listed);
     return { added, removed, activityCount: library.size };
+  }
+
+  /**
+   * The names and sports are the hub's: what a file says of itself is what the watch called it,
+   * before the owner did. A file with several activities keeps its own names.
+   */
+  private async nameAsInHub(library: CliLibrary, listed: HubActivity[]): Promise<void> {
+    const { rows } = await this.db.query<{ path: string; track_ids: string[] }>(
+      'SELECT path, track_ids FROM library_files WHERE jsonb_array_length(track_ids) = 1',
+    );
+    const trackIds = new Map(rows.map((row) => [row.path, row.track_ids[0]!]));
+    const { garminSport } = this.wornways.engine;
+    const changed: ImportedTrack[] = [];
+    for (const activity of listed) {
+      const track = library.get(trackIds.get(activity.filePath!) ?? '');
+      if (!track) continue;
+      const name = activity.name.trim() || track.name;
+      const sport = garminSport(activity.sport) ?? activity.sport.replaceAll('_', '-');
+      if (name !== track.name || sport !== track.sport) changed.push({ ...track, name, sport });
+    }
+    await library.put(changed);
   }
 
   /**

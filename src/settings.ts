@@ -18,6 +18,10 @@ export type RenderInput = {
   share?: boolean | null;
   /** Asked for by an automation, not by hand. */
   automatic?: boolean | null;
+  /** Tell the owner when the video is ready, or why it is not. */
+  notify?: boolean | null;
+  /** The time zone whose days and times count, e.g. Europe/Budapest; the server's when left out. */
+  timeZone?: string | null;
 };
 
 export type UserError = { path: string[]; code: string; message: string };
@@ -49,6 +53,15 @@ const PRESET_TITLES: Record<string, string> = {
   'multiday-trip': 'Multi-day trip',
   highlight: 'Highlight',
 };
+
+function isTimeZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function defaultTitle(input: RenderInput): string {
   const kind = PRESET_TITLES[input.preset ?? ''] ?? 'Replay';
@@ -108,6 +121,8 @@ export function checkRender(
       });
     } else given.push({ name: setting.name, value: setting.value });
   });
+  if (input.timeZone && !isTimeZone(input.timeZone))
+    errors.push({ path: ['input', 'timeZone'], code: 'INVALID', message: `no time zone ${input.timeZone}` });
   if (errors.length) return { errors };
 
   const parseInput: Record<string, string | boolean | readonly string[] | undefined> = {};

@@ -21,9 +21,11 @@ type Engine = {
   GROUP_LABELS: Record<string, string>;
   parseSettings(input: Record<string, string | boolean | readonly string[] | undefined>): unknown;
   SettingsError: new (...args: never[]) => Error & { setting: string };
+  /** Wornways' name for one of Garmin's sports; undefined for one it does not know. */
+  garminSport(name: string): string | undefined;
 };
 
-export type ImportedTrack = { id: string };
+export type ImportedTrack = { id: string; name: string; sport: string };
 type ImportResult = {
   activities: ImportedTrack[];
   duplicates: number;
@@ -33,7 +35,10 @@ type ImportResult = {
 export interface CliLibrary {
   readonly size: number;
   has(id: string): boolean;
+  get(id: string): ImportedTrack | undefined;
   all(): ImportedTrack[];
+  /** Stores the activities, replacing ones with the same id. */
+  put(activities: ImportedTrack[]): Promise<void>;
   add(
     files: unknown[],
     onProgress: (progress: { done: number; total: number }) => void,
@@ -44,6 +49,8 @@ type LibraryModule = { Library: { open(folder: string): Promise<CliLibrary> } };
 type FilesModule = { filesAt(paths: string[]): Promise<unknown[]> };
 
 export class Wornways {
+  /** Its release, e.g. 0.15.0; empty when the image does not say. */
+  readonly version = (process.env.WORNWAYS_TAG ?? '').replace(/^v/, '');
   readonly dir: string;
   readonly engine: Engine;
   private readonly libraryModule: LibraryModule;
@@ -151,6 +158,8 @@ export function render(options: {
   flags: string[];
   out: string;
   cacheDir: string;
+  /** The time zone whose days and times count; the container's when left out. */
+  timeZone?: string;
   onProgress: (progress: RenderProgress) => void;
   signal?: AbortSignal;
 }): Promise<RenderReport> {
@@ -164,6 +173,7 @@ export function render(options: {
         XDG_CACHE_HOME: path.join(options.cacheDir, 'xdg'),
         TERM: 'dumb',
         COLUMNS: '200',
+        ...(options.timeZone ? { TZ: options.timeZone } : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
       signal: options.signal,

@@ -2,8 +2,9 @@
 # in one image: the same image serves GraphQL, runs the migrations and the worker that renders.
 
 # --- The Wornways CLI, built from the release tag (engine and CLI only, not the web app) ---
+ARG WORNWAYS_TAG=v0.15.0
 FROM node:26.15.0-alpine AS wornways
-ARG WORNWAYS_TAG=v0.14.3
+ARG WORNWAYS_TAG
 RUN apk add --no-cache git
 WORKDIR /opt/wornways
 RUN git clone --depth 1 --branch "$WORNWAYS_TAG" https://github.com/tkotosz/wornways.git . \
@@ -21,7 +22,8 @@ FROM node:26.15.0-alpine AS base
 RUN apk add --no-cache ffmpeg util-linux-misc
 COPY --from=wornways /opt/wornways /opt/wornways
 RUN ln -s /opt/wornways/apps/cli/dist/main.js /usr/local/bin/wornways && chmod +x /opt/wornways/apps/cli/dist/main.js
-ENV WORNWAYS_DIR=/opt/wornways NODE_ENV=production
+ARG WORNWAYS_TAG
+ENV WORNWAYS_DIR=/opt/wornways WORNWAYS_TAG=$WORNWAYS_TAG NODE_ENV=production
 WORKDIR /app
 
 # Tests and type checks: the source is mounted, dependencies include the dev tools.

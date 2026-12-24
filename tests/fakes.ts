@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { copyFile, mkdir, readFile, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Files, StoredFile } from '../src/files.ts';
-import type { ActivityDirectory } from '../src/library.ts';
+import type { ActivityDirectory, HubActivity } from '../src/library.ts';
 import type { Shares } from '../src/shares.ts';
 
 export class LocalFiles implements Files {
@@ -94,7 +94,7 @@ export class RememberingShares implements Shares {
 }
 
 export class ListedActivities implements ActivityDirectory {
-  readonly activities: { id: string; filePath: string | null }[] = [];
+  readonly activities: HubActivity[] = [];
 
   async *all() {
     yield* this.activities;

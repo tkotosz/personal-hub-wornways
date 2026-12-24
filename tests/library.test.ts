@@ -64,14 +64,29 @@ describe('the library, kept the same as the shared activities folder', () => {
     // One known from an event, one listed by the activities service.
     await rememberActivityFile(world.db, 'act-1', 'activities/a.gpx');
     world.directory.activities.push(
-      { id: 'act-2', filePath: 'activities/b.gpx' },
-      { id: 'manual', filePath: null },
+      { id: 'act-2', name: 'Lake loop', sport: 'cycling', filePath: 'activities/b.gpx' },
+      { id: 'manual', name: 'Gym', sport: 'strength_training', filePath: null },
     );
     await world.library.sync();
 
     const { trackIds, unknown } = await world.library.trackIdsOf(['act-1', 'act-2', 'act-9']);
     expect(trackIds).toHaveLength(2);
     expect(unknown).toEqual(['act-9']);
+  });
+
+  it("gives the activities the hub's names and sports, also after a rename", async () => {
+    await world.files.put('activities/a.gpx', ride(1));
+    const listed = { id: 'act-1', name: 'Lake loop', sport: 'gravel_cycling', filePath: 'activities/a.gpx' };
+    world.directory.activities.push(listed);
+    const kept = async () =>
+      (await world.wornways.openLibrary(world.cacheDir)).all().map(({ name, sport }) => ({ name, sport }));
+
+    await world.library.sync();
+    expect(await kept()).toEqual([{ name: 'Lake loop', sport: 'gravel-ride' }]);
+
+    listed.name = 'Around the lake';
+    await world.library.sync();
+    expect(await kept()).toEqual([{ name: 'Around the lake', sport: 'gravel-ride' }]);
   });
 
   it('syncs when the activities service cannot be asked', async () => {
