@@ -2,7 +2,7 @@
 # in one image: the same image serves GraphQL, runs the migrations and the worker that renders.
 
 # --- The Wornways CLI, built from the release tag (engine and CLI only, not the web app) ---
-ARG WORNWAYS_TAG=v0.15.0
+ARG WORNWAYS_TAG=v0.15.1
 FROM node:26.15.0-alpine AS wornways
 ARG WORNWAYS_TAG
 RUN apk add --no-cache git
