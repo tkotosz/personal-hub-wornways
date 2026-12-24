@@ -79,6 +79,8 @@ type Library {
   activityCount: Int!
   lastSyncAt: DateTime
   lastSyncError: String
+  "The release of Wornways that makes the videos, e.g. 0.15.0."
+  wornwaysVersion: String!
 }
 
 "A render setting the CLI takes (its settings table), for a form or for Claude."
@@ -150,6 +152,10 @@ input RenderVideoInput {
   share: Boolean = false
   "Asked for by an automation, not by hand: the admin app deletes the video after it is shared."
   automatic: Boolean = false
+  "Notify the owner when the video is ready, or that it could not be made."
+  notify: Boolean = false
+  "The time zone whose days and times count, e.g. Europe/Budapest (default: UTC)."
+  timeZone: String
 }
 
 type RenderJobPayload {

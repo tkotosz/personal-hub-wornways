@@ -173,6 +173,7 @@ export async function runNextRender(deps: RenderDeps): Promise<boolean> {
       flags: job.flags,
       out,
       cacheDir: deps.cacheDir,
+      timeZone: job.input.timeZone ?? undefined,
       onProgress: (p) => void progress(p).catch(() => {}),
     });
     await progress({ phase: 'encoding', progress: 1 });
@@ -191,6 +192,13 @@ export async function runNextRender(deps: RenderDeps): Promise<boolean> {
         [job.id, errorText(error)],
       );
       await recordEvent(tx, 'wornways.render.failed', job.id, { id: job.id });
+      if (job.input.notify)
+        await recordNotification(tx, job.id, {
+          dedupeKey: `render-failed:${job.id}`,
+          title: 'Video not made',
+          text: `${job.title}: ${errorText(error)}`,
+          link: '/videos',
+        });
     });
   } finally {
     await rm(out, { force: true });
@@ -239,7 +247,24 @@ async function finishRender(deps: RenderDeps, job: JobRow, out: string, report: 
     );
     await recordEvent(tx, 'wornways.video.rendered', videoId, { id: videoId, jobId: job.id });
     await recordSearchDocument(tx, videoId);
+    if (job.input.notify)
+      await recordNotification(tx, videoId, {
+        dedupeKey: `video-rendered:${videoId}`,
+        title: 'Video ready',
+        text: job.title,
+        link: `/videos/${videoId}`,
+      });
   });
+}
+
+/** Asks for a notification to the owner (personal-hub's contract/notifications.md). */
+async function recordNotification(
+  tx: Queryable,
+  subject: string,
+  notification: { dedupeKey: string; title: string; text: string; link: string },
+): Promise<void> {
+  const text = notification.text.length > 300 ? `${notification.text.slice(0, 299)}…` : notification.text;
+  await recordEvent(tx, 'wornways.notification.requested', subject, { ...notification, text });
 }
 
 /** The settings as name and value pairs, from the flags the CLI was given. */

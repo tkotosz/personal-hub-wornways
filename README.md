@@ -30,6 +30,14 @@ Measured in the container with made-up activities, 1080×1920 at 30 fps (the dev
 
 The drawing uses several cores ("The image").
 
+With `notify: true` the owner gets a notification when the video is ready, or why it could not be made
+(`wornways.notification.requested`, personal-hub's `contract/notifications.md`). `timeZone` says whose days and
+times count; without it they are UTC's.
+
+The activities have the hub's names and sports in the videos, not the ones in their files: every sync of the library,
+also the one before a render, takes them from the activities service. The admin app's video editor is Wornways' own
+web app; `library { wornwaysVersion }` lets it check that both are the same release.
+
 ## Search
 
 Videos are findable through the platform's search service (personal-hub `contract/search.md`,
@@ -53,7 +61,7 @@ updates merge on their own once CI passes. HTTP on port 8080: `/graphql/admin`, 
 | `SERVICE_TOKEN`          | Its identity towards files, shares and activities                            |
 | `FILES_URL`              | Files: activities in, videos out                                             |
 | `SHARES_GRAPHQL_URL`     | Shares: a public link to a video                                             |
-| `ACTIVITIES_GRAPHQL_URL` | Activities: which file each of the hub's activities has                      |
+| `ACTIVITIES_GRAPHQL_URL` | Activities: the file, name and sport of each of the hub's activities         |
 | `CACHE_DIR`              | The worker's folder for the CLI's library, map tiles and renders in progress |
 
 | Command               | When                                                                        |
@@ -68,7 +76,7 @@ worker is given: up to 4 help on the development machine, more than 2 did not on
 ## The Wornways CLI in the image
 
 The image builds the CLI from the public repository at the tag in the Dockerfile
-(`WORNWAYS_TAG`, now `v0.14.3`): the engine and the CLI only. To move to a newer release, change
+(`WORNWAYS_TAG`, now `v0.15.0`): the engine and the CLI only. To move to a newer release, change
 the tag, build, and run the tests (they use the CLI's settings table and library).
 
 ## License

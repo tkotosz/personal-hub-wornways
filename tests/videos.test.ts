@@ -143,6 +143,39 @@ describe('render jobs and videos', () => {
     expect((await eventsOf(world.db)).at(-1)?.type).toBe('wornways.render.failed');
   });
 
+  it('notifies the owner of a video or a failure when asked to, and renders in their time zone', async () => {
+    const notifications = async () =>
+      (await eventsOf(world.db)).filter((e) => e.type === 'wornways.notification.requested');
+    const zones: (string | undefined)[] = [];
+    const ask = { title: 'Lake loop', notify: true, timeZone: 'Asia/Tokyo' };
+
+    await requestRender(world.db, world.wornways, world.library, { title: 'Quiet' });
+    await runNextRender(deps());
+    expect(await notifications()).toEqual([]);
+
+    await requestRender(world.db, world.wornways, world.library, ask);
+    await runNextRender(deps((options) => (zones.push(options.timeZone), fakeRender(options))));
+    expect(zones).toEqual(['Asia/Tokyo']);
+    const video = (await world.db.query(`SELECT id FROM videos WHERE title = 'Lake loop'`)).rows[0];
+    expect((await notifications()).at(-1)).toMatchObject({
+      subject: video.id,
+      data: { title: 'Video ready', text: 'Lake loop', link: `/videos/${video.id}` },
+    });
+
+    await requestRender(world.db, world.wornways, world.library, ask);
+    await runNextRender(
+      deps(async () => {
+        throw new RenderError('nothing matches the filters');
+      }),
+    );
+    expect(await notifications()).toHaveLength(2);
+    expect((await notifications()).at(-1)!.data).toMatchObject({
+      title: 'Video not made',
+      text: 'Lake loop: nothing matches the filters',
+      link: '/videos',
+    });
+  });
+
   it('cancels a queued render only, and queues one left running by a stop again', async () => {
     const { job } = await requestRender(world.db, world.wornways, world.library, {});
     expect((await cancelRender(world.db, job!.id)).job).toMatchObject({ state: 'cancelled' });

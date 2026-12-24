@@ -13,8 +13,8 @@ library, map tiles and the render in progress.
   render, and on `syncLibrary`.
 - **The hub's activity ids.** A render can name activities by the hub's ids: `activity_files`
   maps them to their files, from `activities.activity.imported` events and, for activities older
-  than this service, from the activities service's GraphQL (`{ activities { nodes { id filePath } } }`
-  on the platform network).
+  than this service, from the activities service's GraphQL (`activities { nodes { id name sport filePath } }`
+  on the platform network). The same list gives the library the hub's names and sports of the activities.
 - **Renders.** `renderVideo` checks the settings with the CLI's settings table and queues a job;
   the worker runs one at a time: `wornways render` with the flags, in a terminal (`script`), so
   the CLI prints its frames, which become the job's progress. The video goes to

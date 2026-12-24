@@ -69,7 +69,7 @@ const jobById = async (db: Db, id: string) =>
 const videoById = async (db: Db, id: string) =>
   (await db.query<VideoRow>('SELECT * FROM videos WHERE id = $1', [id])).rows[0] ?? null;
 
-async function libraryState(db: Db) {
+async function libraryState(db: Db, wornways: Wornways) {
   const row = (
     await db.query<{ last_sync_at: Date | null; last_sync_error: string | null; activity_count: number }>(
       'SELECT * FROM library_state WHERE id = 1',
@@ -79,6 +79,7 @@ async function libraryState(db: Db) {
     activityCount: row.activity_count,
     lastSyncAt: row.last_sync_at,
     lastSyncError: row.last_sync_error,
+    wornwaysVersion: wornways.version,
   };
 }
 
@@ -98,7 +99,7 @@ export function adminSchema(deps: GraphqlDeps): GraphQLSchema {
           renders: (_: unknown, a: { first: number; after?: string }) =>
             page<JobRow>(db, 'render_jobs', 'true', a.first, a.after),
           render: (_: unknown, a: { id: string }) => jobById(db, a.id),
-          library: () => libraryState(db),
+          library: () => libraryState(db, wornways),
           renderSettings: () => settingDescriptions(wornways),
         },
         Mutation: {
@@ -117,7 +118,7 @@ export function adminSchema(deps: GraphqlDeps): GraphQLSchema {
           syncLibrary: async () => {
             // The worker syncs (it holds the library); this asks it to start now.
             await db.query(`SELECT pg_notify('wornways_sync', '')`);
-            return { library: await libraryState(db), userErrors: [] };
+            return { library: await libraryState(db, wornways), userErrors: [] };
           },
         },
         Video: {

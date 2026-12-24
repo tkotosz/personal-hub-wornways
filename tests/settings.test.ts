@@ -77,6 +77,9 @@ describe("render settings, checked by the CLI's own table", () => {
     expect(checkRender(wornways, { settings: [{ name: 'duration', value: '10' }] }, [])).toMatchObject({
       errors: [{ code: 'USE_FIELD' }],
     });
+    expect(checkRender(wornways, { timeZone: 'Nowhere/Town' }, [])).toMatchObject({
+      errors: [{ code: 'INVALID', path: ['input', 'timeZone'] }],
+    });
     expect(checkRender(wornways, { settings: [{ name: 'totals-card', value: 'yes' }] }, [])).toMatchObject({
       errors: [{ code: 'INVALID' }],
     });
