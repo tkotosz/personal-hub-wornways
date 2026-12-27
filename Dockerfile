@@ -3,7 +3,7 @@
 
 # --- The Wornways CLI, built from the release tag (engine and CLI only, not the web app) ---
 ARG WORNWAYS_TAG=v0.15.1
-FROM node:26.15.0-alpine AS wornways
+FROM node:26.15.1-alpine AS wornways
 ARG WORNWAYS_TAG
 RUN apk add --no-cache git
 WORKDIR /opt/wornways
@@ -18,7 +18,7 @@ RUN node -e "const f='package.json',p=JSON.parse(require('fs').readFileSync(f));
 
 # --- What every stage runs on: Node, ffmpeg (the CLI encodes with it), `script` (a terminal for
 # the CLI, so it prints its progress), the CLI ---
-FROM node:26.15.0-alpine AS base
+FROM node:26.15.1-alpine AS base
 RUN apk add --no-cache ffmpeg util-linux-misc
 COPY --from=wornways /opt/wornways /opt/wornways
 RUN ln -s /opt/wornways/apps/cli/dist/main.js /usr/local/bin/wornways && chmod +x /opt/wornways/apps/cli/dist/main.js
